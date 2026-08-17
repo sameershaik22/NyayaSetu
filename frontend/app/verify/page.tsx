@@ -7,7 +7,7 @@ import { verifyRecord } from "@/lib/api";
 interface CaseData {
   case_title: string; date: string; parties: string;
   directions: string[]; timeline: string; confidence: number;
-  source_text?: string;
+  source_text?: string; pdf_url?: string; // pdf_url if available
 }
 interface ActionPlan {
   type: string; action: string; department: string;
@@ -33,8 +33,8 @@ const CASE_TYPE_META = {
   informational: { label: "Informational Only", badge: "bg-gray-100 text-gray-600 border-gray-200", icon: "ℹ" },
 };
 const CONFIDENCE_LABEL = (n: number) =>
-  n >= 80 ? "High confidence — strong directive language found"
-    : n >= 50 ? "Medium confidence — some directives inferred from context"
+  n >= 80 ? "High confidence — LLM generated strong outputs"
+    : n >= 50 ? "Medium confidence — some directives inferred"
       : "Low confidence — manual verification strongly recommended";
 const CONFIDENCE_COLOR = (n: number) =>
   n >= 80 ? "text-green-700" : n >= 50 ? "text-yellow-700" : "text-red-700";
@@ -50,8 +50,6 @@ export default function VerifyPage() {
   const [editedCase, setEditedCase] = useState<CaseData | null>(null);
   const [editedPlan, setEditedPlan] = useState<ActionPlan | null>(null);
   const [isEditing, setIsEditing] = useState(false);
-  const [showExtract, setShowExtract] = useState(false);
-  const [summaryOpen, setSummaryOpen] = useState(true);
   const [reviewerNotes, setReviewerNotes] = useState("");
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<{ status: string; message: string } | null>(null);
@@ -91,7 +89,6 @@ export default function VerifyPage() {
   const ctMeta = summary ? CASE_TYPE_META[summary.case_type] : null;
   const noActions = summary?.court_directions[0] === "No direct compliance required.";
 
-  // ── No data ──────────────────────────────────────────────────────────────
   if (!caseData || !actionPlan) {
     return (
       <div className="max-w-xl mx-auto px-6 py-16 text-center">
@@ -105,7 +102,6 @@ export default function VerifyPage() {
     );
   }
 
-  // ── Result ────────────────────────────────────────────────────────────────
   if (result) {
     const ok = result.status === "approved" || result.status === "edited";
     return (
@@ -130,8 +126,7 @@ export default function VerifyPage() {
   const circumference = 2 * Math.PI * 44;
 
   return (
-    <div className="max-w-6xl mx-auto px-4 py-6">
-
+    <div className="max-w-7xl mx-auto px-4 py-6">
       {/* ── Top Banner ─────────────────────────────────────────────────────── */}
       <div className="mb-5 p-3 rounded border border-yellow-300 bg-yellow-50 text-yellow-800 text-xs font-semibold flex items-center gap-2">
         <span className="text-base">⚠</span>
@@ -142,341 +137,216 @@ export default function VerifyPage() {
       </div>
 
       {/* Breadcrumb */}
-      <div className="flex items-center gap-2 text-xs text-gray-400 mb-4">
-        <button onClick={() => router.push("/")} className="hover:text-gray-700">Upload</button>
-        <span>/</span>
-        <span className="font-semibold text-blue-800">Human Verification</span>
+      <div className="flex items-center gap-2 text-xs text-gray-400 mb-4 flex-wrap justify-between">
+        <div>
+          <button onClick={() => router.push("/")} className="hover:text-gray-700">Upload</button>
+          <span className="mx-2">/</span>
+          <span className="font-semibold text-blue-800">Split-Screen Verification</span>
+        </div>
+        <button
+          onClick={() => setIsEditing(!isEditing)}
+          className={`text-xs px-4 py-1.5 rounded-full border font-medium transition-colors shadow-sm ${isEditing ? "bg-blue-100 text-blue-800 border-blue-300" : "bg-white text-gray-700 border-gray-300 hover:bg-gray-50"
+            }`}
+        >
+          {isEditing ? "✎ Edit Mode: ON" : "✎ Enable Editing"}
+        </button>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
+      {/* SPLIT SCREEN GRID */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 h-[calc(100vh-200px)]">
 
         {/* ══════════════════════════════════════
-             LEFT COLUMN
+             LEFT COLUMN: SOURCE & SUMMARY
             ══════════════════════════════════════ */}
-        <div className="lg:col-span-2 space-y-4">
-
-          {/* ── Case Summary (narrative) ─────────────────────────────────── */}
-          {summary && (
-            <div className="glass-card overflow-hidden animate-fade-in border-l-4 border-blue-800">
-              <button
-                className="w-full flex items-center justify-between px-5 py-3 bg-blue-50 border-b border-blue-100 hover:bg-blue-100 transition-colors"
-                onClick={() => setSummaryOpen(!summaryOpen)}
-              >
-                <div className="flex items-center gap-2">
-                  <span className="text-sm font-bold text-blue-900">📄 Case Summary</span>
-                  {ctMeta && (
-                    <span className={`text-xs px-2 py-0.5 rounded border font-semibold ${ctMeta.badge}`}>
-                      {ctMeta.icon} {ctMeta.label}
-                    </span>
-                  )}
-                </div>
-                <span className="text-blue-600 text-xs">{summaryOpen ? "▲ Hide" : "▼ View"}</span>
-              </button>
-              {summaryOpen && (
-                <div className="p-5 space-y-4">
-                  {/* Story paragraphs */}
-                  <div className="text-sm text-gray-700 leading-relaxed space-y-2">
-                    {summary.case_summary.split('. ').filter(Boolean).map((s, i) => (
-                      <p key={i}>{s.endsWith('.') ? s : s + '.'}</p>
-                    ))}
-                    {!noActions && (
-                      <p className="text-gray-500">As a result, the court ordered the following actions:</p>
-                    )}
-                  </div>
-                  {/* Court Directions */}
-                  <div className="border-t border-gray-100 pt-3">
-                    <h3 className="text-xs font-bold text-gray-800 mb-2">📌 Court Directions</h3>
-                    {noActions ? (
-                      <div className="p-3 rounded border border-gray-200 bg-gray-50 text-sm text-gray-500 flex gap-2">
-                        <span>⚠️</span>
-                        <span>This judgment does not require administrative action.</span>
-                      </div>
-                    ) : (
-                      <ol className="space-y-1.5">
-                        {summary.court_directions.map((d, i) => (
-                          <li key={i} className="flex gap-2 text-xs text-gray-700">
-                            <span className="font-bold text-blue-800 shrink-0 mt-0.5">{i + 1}.</span>
-                            <span>{d}</span>
-                          </li>
-                        ))}
-                      </ol>
-                    )}
-                  </div>
-                </div>
-              )}
-            </div>
-          )}
-
-          {/* ── View Original Extract toggle ───────────────────────────────── */}
-          <div className="glass-card overflow-hidden animate-fade-in">
-            <button
-              className="w-full flex items-center justify-between px-5 py-3 border-b border-gray-100 hover:bg-gray-50 transition-colors"
-              onClick={() => setShowExtract(!showExtract)}
-            >
-              <div className="flex items-center gap-2">
-                <span className="text-sm font-semibold text-gray-800">🔎 View Original Extract</span>
-                <span className="text-xs px-2 py-0.5 rounded bg-gray-100 text-gray-500 border border-gray-200">
-                  {showExtract ? "Click to hide" : "Metadata + Directions from PDF"}
-                </span>
-              </div>
-              <div className="flex items-center gap-2">
-                <button
-                  onClick={(e) => { e.stopPropagation(); setIsEditing(!isEditing); }}
-                  className={`text-xs px-3 py-1 rounded border font-medium transition-colors ${isEditing ? "bg-blue-50 text-blue-800 border-blue-200" : "bg-white text-gray-600 border-gray-200 hover:bg-gray-50"
-                    }`}
-                >
-                  {isEditing ? "✎ Editing ON" : "✎ Edit"}
-                </button>
-                <span className="text-gray-400 text-xs">{showExtract ? "▲" : "▼"}</span>
-              </div>
-            </button>
-
-            {showExtract && (
-              <div className="p-5 space-y-3 animate-fade-in">
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  {[
-                    { label: "Case Title", key: "case_title", icon: "📌" },
-                    { label: "Date of Order", key: "date", icon: "📅" },
-                    { label: "Parties Involved", key: "parties", icon: "👥" },
-                    { label: "Timeline", key: "timeline", icon: "⏱" },
-                  ].map(({ label, key, icon }) => (
-                    <div key={key}>
-                      <div className="section-label mb-1">{icon} {label}</div>
-                      {isEditing ? (
-                        <input
-                          className="input-dark"
-                          value={editedCase?.[key as keyof CaseData] as string || ""}
-                          onChange={(e) => setEditedCase((p) => p ? { ...p, [key]: e.target.value } : p)}
-                        />
-                      ) : (
-                        <div className="text-sm text-gray-800 bg-gray-50 border border-gray-100 rounded px-3 py-2">
-                          {caseData[key as keyof CaseData] as string || "—"}
-                        </div>
-                      )}
+        <div className="flex flex-col gap-4 overflow-y-auto pr-2 pb-10">
+          
+          <div className="glass-card border-t-4 border-gray-800 h-full flex flex-col">
+             <div className="p-4 border-b border-gray-100 bg-gray-50 flex items-center justify-between">
+                <h2 className="text-sm font-bold text-gray-800 flex items-center gap-2">
+                    <span className="text-xl">📄</span> Document Context & Extract
+                </h2>
+             </div>
+             <div className="p-5 flex-1 overflow-y-auto space-y-6">
+                
+                {/* Summary */}
+                {summary && (
+                  <div>
+                    <h3 className="section-label mb-2 text-blue-800 border-b pb-1">LLM Case Summary</h3>
+                    <div className="text-sm text-gray-700 leading-relaxed space-y-2 p-3 bg-blue-50/50 rounded border border-blue-100">
+                      {summary.case_summary.split('. ').filter(Boolean).map((s, i) => (
+                        <p key={i}>{s.endsWith('.') ? s : s + '.'}</p>
+                      ))}
                     </div>
-                  ))}
+                  </div>
+                )}
+
+                {/* Metadata */}
+                <div>
+                   <h3 className="section-label mb-3 border-b pb-1">Extracted Metadata</h3>
+                   <div className="grid grid-cols-1 gap-3">
+                     {[
+                       { label: "Case Title", key: "case_title", icon: "📌" },
+                       { label: "Date of Order", key: "date", icon: "📅" },
+                       { label: "Parties Involved", key: "parties", icon: "👥" },
+                       { label: "Timeline", key: "timeline", icon: "⏱" },
+                     ].map(({ label, key, icon }) => (
+                       <div key={key}>
+                         <div className="text-xs font-semibold text-gray-500 mb-1">{icon} {label}</div>
+                         {isEditing ? (
+                           <input
+                             className="input-dark w-full"
+                             value={editedCase?.[key as keyof CaseData] as string || ""}
+                             onChange={(e) => setEditedCase((p) => p ? { ...p, [key]: e.target.value } : p)}
+                           />
+                         ) : (
+                           <div className="text-sm text-gray-800 bg-gray-50 border border-gray-100 rounded px-3 py-2">
+                             {caseData[key as keyof CaseData] as string || "—"}
+                           </div>
+                         )}
+                       </div>
+                     ))}
+                   </div>
                 </div>
 
                 {/* Directions */}
                 <div>
-                  <div className="section-label mb-2">📜 Extracted Directions</div>
-                  {(isEditing ? editedCase?.directions : caseData.directions)?.map((d, i) => (
-                    <div key={i} className="flex gap-2 mb-1.5">
-                      <span className="font-bold text-blue-800 text-sm shrink-0 mt-0.5">{i + 1}.</span>
+                   <h3 className="section-label mb-3 border-b pb-1">Identified Directives</h3>
+                   {(isEditing ? editedCase?.directions : caseData.directions)?.map((d, i) => (
+                     <div key={i} className="flex gap-2 mb-2 p-2 bg-gray-50 rounded border border-gray-100">
+                       <span className="font-bold text-gray-400 text-sm shrink-0">{i + 1}.</span>
+                       {isEditing ? (
+                         <textarea className="input-dark text-sm w-full min-h-[60px]" value={d}
+                           onChange={(e) => {
+                             const nd = [...(editedCase?.directions || [])];
+                             nd[i] = e.target.value;
+                             setEditedCase((p) => p ? { ...p, directions: nd } : p);
+                           }} />
+                       ) : (
+                         <span className="text-sm text-gray-800 leading-relaxed">{d}</span>
+                       )}
+                     </div>
+                   ))}
+                </div>
+
+             </div>
+          </div>
+        </div>
+
+        {/* ══════════════════════════════════════
+             RIGHT COLUMN: AI PLAN & APPROVAL
+            ══════════════════════════════════════ */}
+        <div className="flex flex-col gap-4 overflow-y-auto pr-2 pb-10">
+
+          {/* AI Action Plan */}
+          <div className="glass-card border-t-4 border-blue-600 flex-shrink-0">
+             <div className="p-4 border-b border-gray-100 bg-blue-50 flex items-center justify-between">
+                <h2 className="text-sm font-bold text-blue-900 flex items-center gap-2">
+                    <span className="text-xl">🎯</span> Generated Action Plan
+                </h2>
+                {actionPlan.type && (
+                  <span className={`text-xs px-3 py-1 rounded-full font-bold shadow-sm ${actionPlan.type === "Compliance"
+                      ? "bg-blue-600 text-white"
+                      : actionPlan.type.toLowerCase().includes("appeal")
+                        ? "bg-yellow-500 text-white"
+                        : "bg-gray-500 text-white"
+                    }`}>
+                    {actionPlan.type}
+                  </span>
+                )}
+             </div>
+             
+             <div className="p-5 space-y-4">
+                <div className="grid grid-cols-2 gap-4">
+                  {[
+                    { label: "Department", key: "department", icon: "🏛" },
+                    { label: "Deadline", key: "deadline", icon: "📅" },
+                  ].map(({ label, key, icon }) => (
+                    <div key={key}>
+                      <div className="text-xs font-semibold text-gray-500 mb-1">{icon} {label}</div>
                       {isEditing ? (
-                        <input className="input-dark text-sm" value={d}
-                          onChange={(e) => {
-                            const nd = [...(editedCase?.directions || [])];
-                            nd[i] = e.target.value;
-                            setEditedCase((p) => p ? { ...p, directions: nd } : p);
-                          }} />
+                        <input className="input-dark text-sm w-full"
+                          value={editedPlan?.[key as keyof ActionPlan] as string || ""}
+                          onChange={(e) => setEditedPlan((p) => p ? { ...p, [key]: e.target.value } : p)} />
                       ) : (
-                        <span className="text-sm text-gray-700">{d}</span>
+                        <div className="text-sm font-medium text-gray-900 bg-gray-50 border border-gray-200 rounded px-3 py-2 shadow-sm">
+                          {actionPlan[key as keyof ActionPlan] as string || "—"}
+                        </div>
                       )}
                     </div>
                   ))}
-                </div>
-
-                {/* Source text */}
-                {sourceText && (
-                  <div className="p-3 rounded border border-blue-100 bg-blue-50 border-l-4 border-l-blue-400">
-                    <div className="section-label text-blue-700 mb-1">🔍 Source Text Highlight (from document)</div>
-                    <p className="text-xs text-blue-800 italic">&quot;{sourceText}&quot;</p>
-                  </div>
-                )}
-              </div>
-            )}
-          </div>
-
-          {/* ── AI Action Plan ────────────────────────────────────────────── */}
-          <div className="glass-card p-5 animate-fade-in border-l-4 border-blue-800">
-            <div className="flex items-center gap-2 mb-4 pb-3 border-b border-gray-100">
-              <h2 className="text-sm font-bold text-gray-800">🎯 AI Action Plan</h2>
-              <span className="text-xs px-2 py-0.5 rounded bg-yellow-100 text-yellow-800 border border-yellow-200 font-semibold">
-                Pre-Approval
-              </span>
-              {/* Case type badge */}
-              {actionPlan.type && (
-                <span className={`text-xs px-2 py-0.5 rounded border font-semibold ${actionPlan.type === "Compliance"
-                    ? "bg-blue-100 text-blue-800 border-blue-200"
-                    : actionPlan.type.toLowerCase().includes("appeal")
-                      ? "bg-yellow-100 text-yellow-800 border-yellow-200"
-                      : "bg-gray-100 text-gray-600 border-gray-200"
-                  }`}>
-                  {actionPlan.type === "Compliance" ? "✔" : actionPlan.type.toLowerCase().includes("appeal") ? "⚖" : "ℹ"}{" "}
-                  {actionPlan.type}
-                </span>
-              )}
-            </div>
-
-            {/* ── No-action state ─────────────────────────────────────────── */}
-            {actionPlan.action === "No administrative action required" ? (
-              <div className="space-y-3">
-                <div className="p-4 rounded border border-gray-200 bg-gray-50 flex items-start gap-3">
-                  <span className="text-2xl">⚠️</span>
-                  <div>
-                    <p className="text-sm font-semibold text-gray-800 mb-1">
-                      This judgment does not require administrative action.
-                    </p>
-                    <p className="text-xs text-gray-500">
-                      AI has classified this judgment as:{" "}
-                      <strong>{actionPlan.type}</strong>
-                    </p>
-                  </div>
-                </div>
-                {actionPlan.justification && (
-                  <div className="p-3 rounded border border-blue-100 bg-blue-50 text-xs text-blue-900">
-                    <strong>AI Reasoning:</strong> {actionPlan.justification}
-                  </div>
-                )}
-              </div>
-            ) : (
-              /* ── Compliance action state ────────────────────────────────── */
-              <>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-3">
-                  {[
-                    { label: "Action Type", key: "type", icon: "🏷" },
-                    { label: "Department", key: "department", icon: "🏛" },
-                    { label: "Deadline", key: "deadline", icon: "📅" },
-                    { label: "Priority", key: "priority", icon: "🔺" },
-                  ].map(({ label, key, icon }) => (
-                    <div key={key}>
-                      <div className="section-label mb-1">{icon} {label}</div>
-                      {isEditing && key !== "priority" ? (
-                        <input className="input-dark text-sm"
-                          value={editedPlan?.[key as keyof ActionPlan] as string || ""}
-                          onChange={(e) => setEditedPlan((p) => p ? { ...p, [key]: e.target.value } : p)} />
-                      ) : isEditing && key === "priority" ? (
-                        <select className="input-dark text-sm"
+                  
+                  <div className="col-span-2 sm:col-span-1">
+                      <div className="text-xs font-semibold text-gray-500 mb-1">🔺 Priority</div>
+                      {isEditing ? (
+                        <select className="input-dark text-sm w-full"
                           value={editedPlan?.priority || "Medium"}
                           onChange={(e) => setEditedPlan((p) => p ? { ...p, priority: e.target.value } : p)}>
                           <option>High</option><option>Medium</option><option>Low</option>
                         </select>
                       ) : (
-                        <div className="text-sm text-gray-800 bg-gray-50 border border-gray-100 rounded px-3 py-2">
-                          {key === "priority"
-                            ? <span className={PRIORITY_BADGE[actionPlan.priority] || PRIORITY_BADGE.Medium}>{actionPlan.priority} Priority</span>
-                            : actionPlan[key as keyof ActionPlan] as string || "—"
-                          }
+                        <div className="text-sm text-gray-900 bg-gray-50 border border-gray-200 rounded px-3 py-2 shadow-sm">
+                          <span className={PRIORITY_BADGE[actionPlan.priority] || PRIORITY_BADGE.Medium}>{actionPlan.priority} Priority</span>
                         </div>
                       )}
-                    </div>
-                  ))}
+                  </div>
                 </div>
 
-                <div className="mb-3">
-                  <div className="section-label mb-1">✅ Suggested Action</div>
+                <div>
+                  <div className="text-xs font-semibold text-gray-500 mb-1">✅ Primary Action Task</div>
                   {isEditing ? (
-                    <textarea className="input-dark text-sm min-h-[72px]"
+                    <textarea className="input-dark text-sm w-full min-h-[72px]"
                       value={editedPlan?.action || ""}
                       onChange={(e) => setEditedPlan((p) => p ? { ...p, action: e.target.value } : p)} />
                   ) : (
-                    <div className="text-sm text-gray-800 bg-gray-50 border border-gray-100 rounded px-3 py-2">
+                    <div className="text-sm font-medium text-blue-900 bg-blue-50 border border-blue-200 rounded p-4 shadow-inner">
                       {actionPlan.action}
                     </div>
                   )}
                 </div>
 
-                {/* Explainable AI */}
-                <div className="mt-3 pt-3 border-t border-gray-100 space-y-2">
-                  <div className="section-label mb-1">🧠 Explainable AI Output</div>
-                  {actionPlan.justification && (
-                    <div className="p-3 rounded border border-blue-100 bg-blue-50 text-xs text-blue-900">
-                      <strong>AI Reasoning:</strong> {actionPlan.justification}
+                {actionPlan.justification && (
+                  <div className="mt-4 p-3 rounded-lg border border-indigo-100 bg-indigo-50/50 flex gap-3">
+                    <span className="text-xl">🧠</span>
+                    <div>
+                        <span className="text-xs font-bold text-indigo-900 block mb-1">Explainable AI Reasoning</span>
+                        <p className="text-xs text-indigo-800 leading-relaxed">{actionPlan.justification}</p>
                     </div>
-                  )}
-                  {sourceText && (
-                    <div className="p-3 rounded border border-gray-200 bg-gray-50 border-l-4 border-l-gray-400 text-xs text-gray-600 italic">
-                      <strong className="not-italic text-gray-500 font-semibold">Source text:</strong>{" "}
-                      &quot;{sourceText}&quot;
-                    </div>
-                  )}
+                  </div>
+                )}
+             </div>
+          </div>
+          
+          {/* Reviewer & Controls */}
+          <div className="flex gap-4">
+              <div className="glass-card p-4 flex-1">
+                <div className="text-xs font-semibold text-gray-500 mb-2">📝 Officer Notes</div>
+                <textarea className="input-dark text-sm min-h-[110px] w-full"
+                  placeholder="Add manual remarks, exceptions, or specific instructions..."
+                  value={reviewerNotes}
+                  onChange={(e) => setReviewerNotes(e.target.value)} />
+              </div>
+
+              <div className="glass-card p-4 w-48 flex flex-col justify-center items-center shrink-0">
+                <div className="text-xs font-semibold text-gray-500 mb-3 text-center">Verification</div>
+                <div className="w-full space-y-3">
+                  <button
+                    className="btn-primary btn-success w-full justify-center shadow-md py-3"
+                    onClick={() => handleVerify(isEditing ? "edited" : "approved")}
+                    disabled={loading}
+                  >
+                    {loading ? <span className="spinner" /> : "✓"} {isEditing ? "Save & Approve" : "Approve"}
+                  </button>
+                  <button
+                    className="btn-primary btn-danger w-full justify-center py-2 bg-red-50 hover:bg-red-100 text-red-600 border border-red-200"
+                    onClick={() => handleVerify("rejected")}
+                    disabled={loading}
+                  >
+                    Reject
+                  </button>
                 </div>
-              </>
-            )}
-          </div>
-
-          {/* Reviewer Notes */}
-          <div className="glass-card p-4 animate-fade-in">
-            <div className="section-label mb-2">📝 Reviewer Notes (Optional)</div>
-            <textarea className="input-dark text-sm min-h-[60px]"
-              placeholder="Add remarks, concerns, or instructions for this record…"
-              value={reviewerNotes}
-              onChange={(e) => setReviewerNotes(e.target.value)} />
-          </div>
-        </div>
-
-        {/* ══════════════════════════════════════
-             RIGHT COLUMN
-            ══════════════════════════════════════ */}
-        <div className="space-y-4">
-
-          {/* ── Confidence gauge ───────────────────────────────────────────── */}
-          <div className="glass-card p-5 animate-fade-in text-center">
-            <div className="section-label mb-3">AI Confidence Score</div>
-            <div className="relative w-28 h-28 mx-auto mb-3">
-              <svg className="w-28 h-28 -rotate-90" viewBox="0 0 100 100">
-                <circle cx="50" cy="50" r="44" fill="none" stroke="#e5e7eb" strokeWidth="8" />
-                <circle cx="50" cy="50" r="44" fill="none"
-                  stroke={CONFIDENCE_STROKE(confidence)}
-                  strokeWidth="8"
-                  strokeDasharray={circumference}
-                  strokeDashoffset={circumference * (1 - confidence / 100)}
-                  strokeLinecap="round"
-                  style={{ transition: "stroke-dashoffset 0.8s ease" }} />
-              </svg>
-              <div className="absolute inset-0 flex items-center justify-center">
-                <span className={`text-2xl font-bold ${CONFIDENCE_COLOR(confidence)}`}>{confidence}%</span>
               </div>
-            </div>
-            {/* Confidence explanation text */}
-            <p className={`text-xs font-medium ${CONFIDENCE_COLOR(confidence)}`}>
-              {CONFIDENCE_LABEL(confidence)}
-            </p>
           </div>
 
-          {/* ── Decision buttons ───────────────────────────────────────────── */}
-          <div className="glass-card p-5 animate-fade-in">
-            <div className="section-label mb-3">Verification Decision</div>
-            <div className="space-y-2">
-              <button
-                id="approve-btn"
-                className="btn-primary btn-success w-full justify-center font-semibold text-sm"
-                onClick={() => handleVerify(isEditing ? "edited" : "approved")}
-                disabled={loading}
-              >
-                {loading ? <span className="spinner" /> : "✓"}
-                {isEditing ? "Save Edits & Approve" : "Approve Plan"}
-              </button>
-              <button
-                id="reject-btn"
-                className="btn-primary btn-danger w-full justify-center font-semibold text-sm"
-                onClick={() => handleVerify("rejected")}
-                disabled={loading}
-              >
-                {loading ? <span className="spinner" /> : "✕"}
-                Reject &amp; Discard
-              </button>
-            </div>
-            <div className="mt-4 text-xs text-gray-400 space-y-1.5 border-t border-gray-100 pt-3">
-              <div className="flex gap-1.5">
-                <span className="text-green-600 font-bold">✓ Approve:</span>
-                <span>Saved as a Human Verified Decision on the Dashboard.</span>
-              </div>
-              <div className="flex gap-1.5">
-                <span className="text-red-600 font-bold">✕ Reject:</span>
-                <span>Permanently discarded. Nothing is saved.</span>
-              </div>
-            </div>
-          </div>
-
-          {/* ── Legal basis ───────────────────────────────────────────────── */}
-          {actionPlan.legal_basis && (
-            <div className="glass-card p-4 animate-fade-in">
-              <div className="section-label mb-1">⚖ Legal Basis</div>
-              <p className="text-xs text-gray-600">{actionPlan.legal_basis}</p>
-            </div>
-          )}
         </div>
       </div>
     </div>

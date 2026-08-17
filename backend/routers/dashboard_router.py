@@ -43,7 +43,8 @@ async def get_dashboard():
     """Return all approved records for the dashboard."""
     conn = get_db()
     try:
-        rows = conn.execute("""
+        cursor = conn.cursor()
+        cursor.execute("""
             SELECT id, case_title, date_of_order, parties, directions, timeline, source_text,
                    action_type, action, department, deadline, priority, confidence, justification,
                    status, completion_status, created_at
@@ -56,7 +57,8 @@ async def get_dashboard():
                     WHEN 'Low' THEN 3 
                 END,
                 created_at DESC
-        """).fetchall()
+        """)
+        rows = cursor.fetchall()
         
         records = []
         dept_groups = {}
@@ -129,10 +131,18 @@ async def get_stats():
     """Quick stats endpoint."""
     conn = get_db()
     try:
-        total = conn.execute("SELECT COUNT(*) FROM records WHERE status='approved'").fetchone()[0]
-        compliance_tasks = conn.execute("SELECT COUNT(*) FROM records WHERE status='approved' AND action_type IN ('Compliance', 'Contempt Response')").fetchone()[0]
-        appeal_suggestions = conn.execute("SELECT COUNT(*) FROM records WHERE status='approved' AND action_type='Consider Appeal'").fetchone()[0]
-        overdue = conn.execute("SELECT COUNT(*) FROM records WHERE status='approved' AND completion_status='overdue'").fetchone()[0]
+        cursor = conn.cursor()
+        cursor.execute("SELECT COUNT(*) AS count FROM records WHERE status='approved'")
+        total = cursor.fetchone()["count"]
+        
+        cursor.execute("SELECT COUNT(*) AS count FROM records WHERE status='approved' AND action_type IN ('Compliance', 'Contempt Response')")
+        compliance_tasks = cursor.fetchone()["count"]
+        
+        cursor.execute("SELECT COUNT(*) AS count FROM records WHERE status='approved' AND action_type='Consider Appeal'")
+        appeal_suggestions = cursor.fetchone()["count"]
+        
+        cursor.execute("SELECT COUNT(*) AS count FROM records WHERE status='approved' AND completion_status='overdue'")
+        overdue = cursor.fetchone()["count"]
         
         return {
             "total_cases": total,

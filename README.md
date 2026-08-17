@@ -16,6 +16,18 @@
 ✔ Full system demonstrated in under 1 minute.
 
 ---
+## 📈 Why This Matters
+
+India's courts generate thousands of judgments every day.  
+Government departments often struggle to manually track compliance deadlines, directives, and responsibilities hidden inside long legal PDFs.
+
+Delays in acting on court orders can result in:
+- Contempt notices
+- Administrative delays
+- Financial penalties
+- Poor citizen grievance resolution
+
+NyayaSetu reduces this burden by converting judgments into verified, trackable administrative action plans.
 
 ## 🧠 What Is NyayaSetu?
 
@@ -152,41 +164,53 @@ NyayaSetu/
 |---|---|---|
 | **Backend** | FastAPI (Python) | Fast, async, auto-docs at `/docs` |
 | **Frontend** | Next.js 16 (App Router) | SSR + React components |
-| **Database** | SQLite | Zero-setup, local, portable |
+| **Database** | PostgreSQL | Scalable, concurrent data handling |
+| **Authentication** | NextAuth.js | Role-Based Access Control (RBAC) |
 | **PDF Parsing** | PyMuPDF (fitz) | Fast, accurate text extraction |
-| **DOCX Parsing** | python-docx | Read Word documents |
 | **OCR** | pytesseract + Pillow | Scanned images / image PDFs |
-| **AI Logic** | Rule-based NLP (regex) | No ML training needed, explainable |
+| **AI Logic** | Local LLM (Ollama/Llama 3) | Private, offline, accurate summarization |
 | **Styling** | Tailwind CSS | Government light theme |
-| **State** | React useState + sessionStorage | Pass data between pages |
 
-### Why Rule-Based AI Instead of an LLM?
+### Why a Local LLM Instead of an External API?
 
-- **No API keys needed** — works offline, no cost
-- **Explainable** — every decision traceable to a regex pattern
-- **No hallucination risk** — only returns what is actually in the text
-- **Government-safe** — documents never leave the local machine
+- **100% Data Privacy** — Court documents never leave the government intranet.
+- **No API Cost** — Runs locally without subscription fees.
+- **Superior Summarization** — Replaces rigid regex with true natural language understanding for highly accurate plain-English summaries.
+- **Government-safe** — Completely offline operations compliant with data norms.
 
 ---
 
+## 💡 Key Innovation
+
+Unlike generic PDF summarizers, NyayaSetu focuses on actionable governance workflows.
+
+Core innovations include:
+
+- Explainable rule-based legal AI
+- Human-in-the-loop verification
+- Traceable source-to-action mapping
+- Offline government-safe processing
+- Compliance lifecycle tracking
+- Structured action-plan generation instead of generic summaries
+
+The system is designed as a decision-support platform for public-sector compliance workflows.
+
+
 ## 🔒 No External AI Dependency
 
-**NyayaSetu does NOT rely on any external AI APIs.**
+**NyayaSetu does NOT rely on any external cloud AI APIs like OpenAI or Gemini.**
 
 All processing is performed locally using:
-- Rule-based NLP (regex pattern matching)
-- Deterministic keyword extraction
-- Confidence scoring based on field completeness
+- **Local Open-Source LLMs** (e.g., Llama 3 / Mistral via Ollama)
+- Rule-based post-processing for deterministic validations
 
 This ensures:
 - ✅ No sensitive court data ever leaves the system
 - ✅ Full data privacy — compliant with government data handling norms
 - ✅ No API keys, no internet dependency, no subscription cost
-- ✅ Works completely offline on a government intranet
-- ✅ Every AI decision is fully auditable and explainable
+- ✅ Works completely offline on a secure government intranet
 
-> Judges and evaluators: there is **no OpenAI, Gemini, or any LLM** involved.
-> Every output is derived directly from the text of the uploaded judgment.
+> Judges and evaluators: While an LLM is used to understand the complex legal language, **it is entirely local and private**. Every output is paired with a Human-in-the-Loop split-screen verification to prevent hallucinations.
 
 ---
 
@@ -361,6 +385,19 @@ The app opens at: **http://localhost:3000**
 - Always verify the AI summary against the original judgment before acting
 
 ---
+
+## 🇮🇳 Public Sector Impact
+
+NyayaSetu can support:
+
+- District Collector Offices
+- Legal Departments
+- RTI Departments
+- Pollution Control Boards
+- Revenue Departments
+- Consumer Grievance Cells
+
+by reducing manual judgment review workload and improving administrative compliance tracking.
 
 ## 📄 License
 

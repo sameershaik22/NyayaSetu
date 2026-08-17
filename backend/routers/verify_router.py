@@ -63,12 +63,14 @@ async def verify_record(request: VerifyRequest):
     try:
         directions_str = json.dumps(request.case_data.directions) if request.case_data.directions else "[]"
         
-        cursor = conn.execute("""
+        cursor = conn.cursor()
+        cursor.execute("""
             INSERT INTO records (
                 case_title, date_of_order, parties, directions, timeline, source_text,
                 action_type, action, department, deadline, priority, confidence, justification,
                 status, completion_status, created_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+            RETURNING id
         """, (
             request.case_data.case_title,
             request.case_data.date,
@@ -88,8 +90,7 @@ async def verify_record(request: VerifyRequest):
             datetime.now().isoformat()
         ))
         
-        record_id = cursor.lastrowid
-        conn.commit()
+        record_id = cursor.fetchone()["id"]
         
         return {
             "message": f"Record {'approved' if request.status == 'approved' else 'edited and approved'} and stored in dashboard.",
@@ -116,11 +117,11 @@ async def update_record_status(record_id: int, completion_status: str):
     
     conn = get_db()
     try:
-        conn.execute(
-            "UPDATE records SET completion_status = ? WHERE id = ?",
+        cursor = conn.cursor()
+        cursor.execute(
+            "UPDATE records SET completion_status = %s WHERE id = %s",
             (completion_status, record_id)
         )
-        conn.commit()
         return {"message": "Status updated", "record_id": record_id, "completion_status": completion_status}
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
@@ -133,9 +134,9 @@ async def delete_record(record_id: int):
     """Delete a record from the dashboard."""
     conn = get_db()
     try:
-        result = conn.execute("DELETE FROM records WHERE id = ?", (record_id,))
-        conn.commit()
-        if result.rowcount == 0:
+        cursor = conn.cursor()
+        cursor.execute("DELETE FROM records WHERE id = %s", (record_id,))
+        if cursor.rowcount == 0:
             raise HTTPException(status_code=404, detail="Record not found")
         return {"message": "Record deleted", "record_id": record_id}
     except HTTPException:

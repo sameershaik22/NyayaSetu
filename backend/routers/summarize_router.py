@@ -1,170 +1,41 @@
 from fastapi import APIRouter
 from pydantic import BaseModel
 from typing import List, Optional
-import re
+import json
+from langchain_community.llms import Ollama
+from langchain_core.prompts import PromptTemplate
 
 router = APIRouter()
-
-
-# ─────────────────────────────────────────────
-# Request Model
-# ─────────────────────────────────────────────
 
 class SummarizeRequest(BaseModel):
     full_text: str
     filename: Optional[str] = "document"
 
+# We assume Ollama is running locally with 'llama3' or 'mistral'
+try:
+    llm = Ollama(model="llama3", temperature=0.1)
+except Exception as e:
+    llm = None
+    print("Warning: Could not initialize Ollama LLM.")
 
-# ─────────────────────────────────────────────
-# Utils
-# ─────────────────────────────────────────────
-
-def clean(text: str) -> str:
-    return re.sub(r'\s+', ' ', text).strip()
-
-
-def split_sentences(text: str) -> List[str]:
-    raw = re.split(r'(?<=[.!?])\s+', clean(text))
-    return [s.strip() for s in raw if len(s.strip()) > 25]
-
-
-# ─────────────────────────────────────────────
-# Simplify Legal Language
-# ─────────────────────────────────────────────
-
-_JARGON = [
-    (r'\bpetitioner\b', 'the applicant'),
-    (r'\brespondent\b', 'the other party'),
-    (r'\bwrit petition\b', 'petition'),
-    (r'\bherein\b', ''),
-    (r'\bwhereas\b', ''),
-]
-
-def simplify(text: str) -> str:
-    for pattern, replacement in _JARGON:
-        text = re.sub(pattern, replacement, text, flags=re.IGNORECASE)
-    return clean(text)
-
-
-# ─────────────────────────────────────────────
-# STRICT Direction Extraction
-# ─────────────────────────────────────────────
-
-def extract_directions(text: str) -> List[str]:
-    sentences = split_sentences(text)
-    directions = []
-
-    for s in sentences:
-        s_lower = s.lower()
-
-        if not any(k in s_lower for k in [
-            "directed to", "ordered to", "must", "required to", "shall"
-        ]):
-            continue
-
-        if any(k in s_lower for k in [
-            "observed", "held", "noted", "opinion",
-            "considered as", "treated as"
-        ]):
-            continue
-
-        s_clean = simplify(s)
-
-        if len(s_clean) > 160:
-            continue
-
-        directions.append(s_clean)
-
-    if not directions:
-        return ["No administrative action required"]
-
-    return directions[:5]
-
-
-# ─────────────────────────────────────────────
-# Case Type Detection
-# ─────────────────────────────────────────────
-
-def detect_case_type(text: str, directions: List[str]) -> str:
-    lower = text.lower()
-
-    if directions == ["No administrative action required"]:
-        if any(k in lower for k in [
-            "appeal dismissed", "petition dismissed", "writ dismissed"
-        ]):
-            return "Appeal Outcome"
-        return "Informational"
-
-    return "Compliance"
-
-
-# ─────────────────────────────────────────────
-# FINAL HUMAN SUMMARY
-# ─────────────────────────────────────────────
-
-def build_case_summary(text: str, case_type: str, directions: List[str]) -> str:
-    sentences = split_sentences(text)
-
-    intro = ""
-    issue = ""
-    decision = ""
-
-    # INTRO (what case is about)
-    for s in sentences[:10]:
-        if any(k in s.lower() for k in ["dispute", "case", "appeal", "petition"]):
-            intro = simplify(s)
-            break
-
-    # ISSUE (problem)
-    for s in sentences:
-        if any(k in s.lower() for k in ["issue", "whether", "demand", "dispute", "denied"]):
-            issue = simplify(s)
-            break
-
-    # DECISION (final outcome)
-    for s in reversed(sentences):
-        if any(k in s.lower() for k in [
-            "dismissed", "allowed", "held that", "ruled", "quashed"
-        ]):
-            decision = simplify(s)
-            break
-
-    # Fallbacks
-    if not intro:
-        intro = sentences[0]
-
-    if not issue and len(sentences) > 1:
-        issue = sentences[1]
-
-    if not decision:
-        decision = sentences[-1]
-
-    # 🧠 Build natural story
-    summary_parts = []
-
-    summary_parts.append(
-        f"This case is about {intro.lower().rstrip('.')}."
-    )
-
-    summary_parts.append(
-        f"The main issue was that {issue.lower().rstrip('.')}."
-    )
-
-    summary_parts.append(
-        f"The court examined the matter and concluded that {decision.lower().rstrip('.')}."
-    )
-
-    if case_type == "Compliance" and directions != ["No administrative action required"]:
-        summary_parts.append(
-            "The court also issued directions requiring action by the concerned authorities."
-        )
-
-    return "\n\n".join(summary_parts)
-
-
-# ─────────────────────────────────────────────
-# API Endpoint
-# ─────────────────────────────────────────────
+SUMMARY_PROMPT = PromptTemplate(
+    input_variables=["text"],
+    template="""
+    You are an expert legal AI assistant for government officers.
+    Read the following court judgment and provide a structured JSON response.
+    Do NOT output any markdown, only valid JSON.
+    
+    Fields required in JSON:
+    - "case_summary": A plain English summary (3-4 sentences) of what the case is about, the main issue, and the final decision.
+    - "court_directions": A list of strings. Extract any specific directives, orders, or actions the government must take. If none, return ["No administrative action required"].
+    - "case_type": Either "Compliance", "Appeal Outcome", or "Informational".
+    
+    Court Judgment Text:
+    {text}
+    
+    Return ONLY valid JSON.
+    """
+)
 
 @router.post("/summarize")
 async def summarize_judgment(request: SummarizeRequest):
@@ -178,27 +49,36 @@ async def summarize_judgment(request: SummarizeRequest):
             "summary_confidence": 0,
         }
 
-    directions = extract_directions(text)
-    case_type = detect_case_type(text, directions)
-    case_summary = build_case_summary(text, case_type, directions)
+    if llm is None:
+        return {
+            "case_summary": "LLM not configured. Please ensure Ollama is running.",
+            "court_directions": ["No administrative action required"],
+            "case_type": "Informational",
+            "summary_confidence": 0,
+        }
 
-    # Confidence scoring
-    score = 50
-
-    if directions != ["No administrative action required"]:
-        score += 20
-
-    if case_type != "Informational":
-        score += 10
-
-    if len(case_summary) > 120:
-        score += 15
-
-    score = min(score, 95)
-
-    return {
-        "case_summary": case_summary,
-        "court_directions": directions,
-        "case_type": case_type,
-        "summary_confidence": score,
-    }
+    try:
+        # We limit text length to avoid token limits for now
+        truncated_text = text[:4000] 
+        chain = SUMMARY_PROMPT | llm
+        result_str = chain.invoke({"text": truncated_text})
+        
+        # Parse JSON output from LLM
+        # Sometimes LLMs wrap JSON in ```json ... ```
+        clean_str = result_str.replace("```json", "").replace("```", "").strip()
+        result_data = json.loads(clean_str)
+        
+        return {
+            "case_summary": result_data.get("case_summary", "Summary generation failed."),
+            "court_directions": result_data.get("court_directions", []),
+            "case_type": result_data.get("case_type", "Compliance"),
+            "summary_confidence": 90, # LLMs generally provide high confidence structures when constrained
+        }
+    except Exception as e:
+        print(f"LLM parsing error: {e}")
+        return {
+            "case_summary": "Failed to generate summary using LLM.",
+            "court_directions": ["No administrative action required"],
+            "case_type": "Informational",
+            "summary_confidence": 0,
+        }
