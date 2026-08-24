@@ -68,8 +68,8 @@ async def verify_record(request: VerifyRequest):
             INSERT INTO records (
                 case_title, date_of_order, parties, directions, timeline, source_text,
                 action_type, action, department, deadline, priority, confidence, justification,
-                status, completion_status, created_at
-            ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                status, completion_status, created_at, verified_by, was_edited, reviewer_notes
+            ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
             RETURNING id
         """, (
             request.case_data.case_title,
@@ -87,7 +87,10 @@ async def verify_record(request: VerifyRequest):
             request.action_plan.justification,
             "approved",
             "pending",
-            datetime.now().isoformat()
+            datetime.now().isoformat(),
+            "Admin Officer",
+            request.status == "edited",
+            request.reviewer_notes
         ))
         
         record_id = cursor.fetchone()["id"]

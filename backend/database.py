@@ -40,6 +40,15 @@ def init_db():
                 created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
             )
         """)
+        cursor.execute("""
+            ALTER TABLE records ADD COLUMN IF NOT EXISTS verified_by TEXT DEFAULT 'Admin Officer';
+        """)
+        cursor.execute("""
+            ALTER TABLE records ADD COLUMN IF NOT EXISTS was_edited BOOLEAN DEFAULT FALSE;
+        """)
+        cursor.execute("""
+            ALTER TABLE records ADD COLUMN IF NOT EXISTS reviewer_notes TEXT;
+        """)
         conn.close()
         print("[NyayaSetu] PostgreSQL Database initialized.")
     except Exception as e:

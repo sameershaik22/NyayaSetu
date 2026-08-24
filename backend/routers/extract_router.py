@@ -139,7 +139,16 @@ def extract_directions(text: str) -> tuple[List[str], str]:
                 directions.append(s_clean)
 
                 if not source_text:
-                    source_text = s_clean
+                    idx = text.lower().find(s_clean.lower())
+                    if idx != -1:
+                        text_before = text[:idx]
+                        page_match = re.findall(r'(?:Page|Pg\.?)\s*(\d+)', text_before, re.IGNORECASE)
+                        para_match = re.findall(r'(?:Para|Paragraph|¶)\s*(\d+)', text_before, re.IGNORECASE)
+                        page = page_match[-1] if page_match else str(max(1, idx // 1500 + 1))
+                        para = para_match[-1] if para_match else str(max(1, idx // 300 + 1))
+                        source_text = f"Page {page} → Paragraph {para} → \"{s_clean}\""
+                    else:
+                        source_text = s_clean
 
         if len(directions) >= 4:
             break
@@ -148,7 +157,7 @@ def extract_directions(text: str) -> tuple[List[str], str]:
     if not directions:
         return ["No administrative action required"], ""
 
-    return directions, source_text[:500]
+    return directions, source_text
 
 
 # -----------------------------

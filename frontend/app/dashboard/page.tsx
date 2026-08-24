@@ -8,6 +8,7 @@ interface DashRecord {
   department: string; deadline: string; priority: string; confidence: number;
   status: string; completion_status: string; created_at: string;
   source_text?: string; justification?: string;
+  verified_by: string; was_edited: boolean; reviewer_notes?: string;
 }
 interface DashboardData {
   records: DashRecord[];
@@ -255,7 +256,7 @@ export default function DashboardPage() {
                                 </div>
                               </div>
                             </div>
-                            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-2 border-t border-blue-100">
+                            <div className="grid grid-cols-1 md:grid-cols-4 gap-4 pt-2 border-t border-blue-100">
                               <div>
                                 <div className="section-label mb-1">Parties</div>
                                 <div className="text-sm text-gray-700">{record.parties || "—"}</div>
@@ -270,9 +271,21 @@ export default function DashboardPage() {
                                 </div>
                               </div>
                               <div>
-                                <div className="section-label mb-1">Approved On</div>
-                                <div className="text-sm text-gray-700">{new Date(record.created_at).toLocaleString()}</div>
+                                <div className="section-label mb-1">Audit Trail</div>
+                                <div className="text-sm text-gray-700">
+                                  <div><span className="font-semibold">By:</span> {record.verified_by || "Admin Officer"}</div>
+                                  <div><span className="font-semibold">Edited:</span> {record.was_edited ? "Yes" : "No"}</div>
+                                  <div><span className="font-semibold">On:</span> {new Date(record.created_at).toLocaleDateString()}</div>
+                                </div>
                               </div>
+                              {record.reviewer_notes && (
+                                <div>
+                                  <div className="section-label mb-1">Reviewer Notes</div>
+                                  <div className="text-xs text-gray-700 italic bg-white p-2 border rounded">
+                                    {record.reviewer_notes}
+                                  </div>
+                                </div>
+                              )}
                             </div>
                             {record.directions?.length > 0 && (
                               <div className="pt-2 border-t border-blue-100">

@@ -47,7 +47,7 @@ async def get_dashboard():
         cursor.execute("""
             SELECT id, case_title, date_of_order, parties, directions, timeline, source_text,
                    action_type, action, department, deadline, priority, confidence, justification,
-                   status, completion_status, created_at
+                   status, completion_status, created_at, verified_by, was_edited, reviewer_notes
             FROM records
             WHERE status = 'approved'
             ORDER BY 
@@ -92,7 +92,10 @@ async def get_dashboard():
                 "justification": row["justification"],
                 "status": row["status"],
                 "completion_status": completion_status,
-                "created_at": row["created_at"]
+                "created_at": row["created_at"],
+                "verified_by": row.get("verified_by", "Admin Officer"),
+                "was_edited": row.get("was_edited", False),
+                "reviewer_notes": row.get("reviewer_notes", "")
             }
             
             records.append(record)
