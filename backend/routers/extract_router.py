@@ -196,7 +196,7 @@ def extract_action_components(sentence: str):
         "intimate", "return", "release", "supply", "give", "send", "forward",
     ]
     for verb in action_verbs:
-        pattern = rf'\b{verb}\b\s+(.{{3,80}?})(?:\s+within|\s+by|\s+before|\.|\,|$)'
+        pattern = rf'\b{verb}\b\s+(.{{3,80}}?)(?:\s+within|\s+by|\s+before|\.|\,|$)'
         match = re.search(pattern, s_lower)
         if match:
             return verb, match.group(1).strip().rstrip('.,')[:80]
