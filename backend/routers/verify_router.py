@@ -34,6 +34,12 @@ class ActionPlan(BaseModel):
     sub_actions: Optional[List[Dict[str, Any]]] = []
     legal_basis: Optional[str] = ""
     notes: Optional[str] = ""
+    # Phase 1 fields
+    why_required: Optional[str] = ""
+    source_location: Optional[str] = ""
+    language_strength: Optional[str] = "mandatory"
+    actor: Optional[str] = "Not specified"
+    deadline_raw: Optional[str] = "Not specified"
 
 class VerifyRequest(BaseModel):
     case_data: CaseData
@@ -68,8 +74,9 @@ async def verify_record(request: VerifyRequest):
             INSERT INTO records (
                 case_title, date_of_order, parties, directions, timeline, source_text,
                 action_type, action, department, deadline, priority, confidence, justification,
-                status, completion_status, created_at, verified_by, was_edited, reviewer_notes
-            ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                status, completion_status, created_at, verified_by, was_edited, reviewer_notes,
+                why_required, source_location, language_strength, actor, deadline_raw
+            ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
             RETURNING id
         """, (
             request.case_data.case_title,
@@ -90,7 +97,12 @@ async def verify_record(request: VerifyRequest):
             datetime.now().isoformat(),
             "Admin Officer",
             request.status == "edited",
-            request.reviewer_notes
+            request.reviewer_notes,
+            request.action_plan.why_required,
+            request.action_plan.source_location,
+            request.action_plan.language_strength,
+            request.action_plan.actor,
+            request.action_plan.deadline_raw,
         ))
         
         record_id = cursor.fetchone()["id"]

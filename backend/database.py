@@ -49,6 +49,25 @@ def init_db():
         cursor.execute("""
             ALTER TABLE records ADD COLUMN IF NOT EXISTS reviewer_notes TEXT;
         """)
+        # Phase 1 columns
+        cursor.execute("""
+            ALTER TABLE records ADD COLUMN IF NOT EXISTS why_required TEXT;
+        """)
+        cursor.execute("""
+            ALTER TABLE records ADD COLUMN IF NOT EXISTS source_location TEXT;
+        """)
+        cursor.execute("""
+            ALTER TABLE records ADD COLUMN IF NOT EXISTS language_strength TEXT DEFAULT 'mandatory';
+        """)
+        cursor.execute("""
+            ALTER TABLE records ADD COLUMN IF NOT EXISTS actor TEXT;
+        """)
+        cursor.execute("""
+            ALTER TABLE records ADD COLUMN IF NOT EXISTS deadline_raw TEXT;
+        """)
+        cursor.execute("""
+            ALTER TABLE records ADD COLUMN IF NOT EXISTS structured_data JSONB;
+        """)
         conn.close()
         print("[NyayaSetu] PostgreSQL Database initialized.")
     except Exception as e:

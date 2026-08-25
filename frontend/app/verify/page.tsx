@@ -15,6 +15,12 @@ interface ActionPlan {
   justification?: string; source_text?: string;
   sub_actions?: { step: number; task: string; responsible: string; status: string }[];
   legal_basis?: string;
+  // Phase 1
+  why_required?: string;
+  source_location?: string;
+  language_strength?: string;
+  actor?: string;
+  deadline_raw?: string;
 }
 interface Summary {
   case_summary: string;
@@ -41,6 +47,14 @@ const CONFIDENCE_COLOR = (n: number) =>
 const CONFIDENCE_STROKE = (n: number) =>
   n >= 80 ? "#16a34a" : n >= 50 ? "#d97706" : "#dc2626";
 
+const LANGUAGE_BADGE: Record<string, { label: string; color: string; dot: string }> = {
+  mandatory:   { label: "MANDATORY",   color: "bg-red-100 text-red-800 border-red-200",      dot: "🔴" },
+  prohibitory: { label: "PROHIBITORY", color: "bg-orange-100 text-orange-800 border-orange-200", dot: "🟠" },
+  advisory:    { label: "ADVISORY",    color: "bg-yellow-100 text-yellow-800 border-yellow-200", dot: "🟡" },
+  permissive:  { label: "PERMISSIVE",  color: "bg-gray-100 text-gray-600 border-gray-200",    dot: "⚪" },
+  informational: { label: "NO ACTION",   color: "bg-gray-100 text-gray-500 border-gray-200",    dot: "⚪" },
+};
+
 // ─── Component ────────────────────────────────────────────────────────────────
 export default function VerifyPage() {
   const router = useRouter();
@@ -53,6 +67,7 @@ export default function VerifyPage() {
   const [reviewerNotes, setReviewerNotes] = useState("");
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<{ status: string; message: string } | null>(null);
+  const [whyOpen, setWhyOpen] = useState(false);
 
   useEffect(() => {
     const cd = sessionStorage.getItem("nyaya_case_data");
@@ -304,7 +319,58 @@ export default function VerifyPage() {
                   )}
                 </div>
 
-                {actionPlan.justification && (
+                {/* WHO / WHAT / WHEN / TO WHOM */}
+              {(actionPlan.actor || actionPlan.deadline_raw) && (
+                <div className="mt-3 grid grid-cols-2 gap-3">
+                  {[
+                    { label: "WHO", value: actionPlan.actor || "Not specified", icon: "👤" },
+                    { label: "WHAT", value: `${actionPlan.action}`, icon: "✅" },
+                    { label: "WHEN", value: actionPlan.deadline_raw || actionPlan.deadline || "Not specified", icon: "📅" },
+                    { label: "SOURCE", value: actionPlan.source_location || "See judgment", icon: "📍" },
+                  ].map(({ label, value, icon }) => (
+                    <div key={label} className="p-2.5 rounded border border-gray-100 bg-gray-50">
+                      <div className="text-xs font-bold text-gray-400 mb-1">{icon} {label}</div>
+                      <div className="text-xs text-gray-800 font-medium leading-snug">{value}</div>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {/* WHY IS THIS ACTION REQUIRED — expandable */}
+              {(actionPlan.why_required || actionPlan.source_location) && (
+                <div className="mt-3 rounded border border-indigo-200 overflow-hidden">
+                  <button
+                    className="w-full flex items-center justify-between px-3 py-2 bg-indigo-50 hover:bg-indigo-100 transition-colors text-left"
+                    onClick={() => setWhyOpen(!whyOpen)}
+                  >
+                    <span className="text-xs font-bold text-indigo-800">🔍 Why is this action required?</span>
+                    <span className="text-indigo-500 text-xs">{whyOpen ? "▲" : "▼"}</span>
+                  </button>
+                  {whyOpen && (
+                    <div className="p-3 space-y-2 bg-white">
+                      {actionPlan.why_required && (
+                        <p className="text-xs text-gray-700 leading-relaxed">{actionPlan.why_required}</p>
+                      )}
+                      {actionPlan.source_location && (
+                        <div className="flex items-center gap-2 text-xs text-indigo-700 font-medium">
+                          <span>📍</span>
+                          <span>{actionPlan.source_location}</span>
+                        </div>
+                      )}
+                      {actionPlan.language_strength && (() => {
+                        const lb = LANGUAGE_BADGE[actionPlan.language_strength!] || LANGUAGE_BADGE.mandatory;
+                        return (
+                          <span className={`inline-flex items-center gap-1 text-xs font-bold px-2 py-0.5 rounded border ${lb.color}`}>
+                            {lb.dot} {lb.label}
+                          </span>
+                        );
+                      })()}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {actionPlan.justification && (
                   <div className="mt-4 p-3 rounded-lg border border-indigo-100 bg-indigo-50/50 flex gap-3">
                     <span className="text-xl">🧠</span>
                     <div>

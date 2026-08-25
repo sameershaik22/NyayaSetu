@@ -44,10 +44,16 @@ export async function extractData(fullText: string, filename?: string) {
 
 /** Generate AI action plan from extracted data */
 export async function generateActionPlan(extractedData: Record<string, unknown>) {
+  // Forward full_directions and has_actionable_directions so the action router
+  // can use the rich structured objects rather than the legacy flat list.
   return fetchAPI("/generate-action-plan", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(extractedData),
+    body: JSON.stringify({
+      ...extractedData,
+      full_directions: extractedData.full_directions ?? [],
+      has_actionable_directions: extractedData.has_actionable_directions ?? null,
+    }),
   });
 }
 

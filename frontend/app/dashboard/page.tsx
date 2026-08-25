@@ -9,6 +9,9 @@ interface DashRecord {
   status: string; completion_status: string; created_at: string;
   source_text?: string; justification?: string;
   verified_by: string; was_edited: boolean; reviewer_notes?: string;
+  // Phase 1
+  why_required?: string; source_location?: string;
+  language_strength?: string; actor?: string; deadline_raw?: string;
 }
 interface DashboardData {
   records: DashRecord[];
@@ -244,14 +247,31 @@ export default function DashboardPage() {
                           <div className="p-5 space-y-4 animate-fade-in">
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                               <div>
-                                <div className="section-label mb-1.5">🧠 AI Reasoning</div>
-                                <div className="text-xs text-blue-900 bg-blue-50 border border-blue-200 rounded p-3">
-                                  {record.justification || "Reasoning not recorded."}
+                                <div className="section-label mb-1.5">🔍 Why Action Required</div>
+                                <div className="text-xs text-blue-900 bg-blue-50 border border-blue-200 rounded p-3 leading-relaxed">
+                                  {record.why_required || record.justification || "Reasoning not recorded."}
                                 </div>
+                                {record.language_strength && (() => {
+                                  const badges: Record<string, {label: string; cls: string; dot: string}> = {
+                                    mandatory:   { label: "MANDATORY",   cls: "bg-red-100 text-red-800 border-red-200",         dot: "🔴" },
+                                    prohibitory: { label: "PROHIBITORY", cls: "bg-orange-100 text-orange-800 border-orange-200", dot: "🟠" },
+                                    advisory:    { label: "ADVISORY",    cls: "bg-yellow-100 text-yellow-800 border-yellow-200", dot: "🟡" },
+                                    permissive:  { label: "PERMISSIVE",  cls: "bg-gray-100 text-gray-500 border-gray-200",       dot: "⚪" },
+                                  };
+                                  const b = badges[record.language_strength] || badges.mandatory;
+                                  return (
+                                    <span className={`mt-2 inline-flex items-center gap-1 text-xs font-bold px-2 py-0.5 rounded border ${b.cls}`}>
+                                      {b.dot} {b.label}
+                                    </span>
+                                  );
+                                })()}
                               </div>
                               <div>
-                                <div className="section-label mb-1.5">🔍 Source Text (from PDF)</div>
+                                <div className="section-label mb-1.5">📍 Source Text (from Judgment)</div>
                                 <div className="text-xs text-gray-600 italic bg-white border border-gray-200 border-l-4 border-l-gray-400 rounded p-3">
+                                  {record.source_location && (
+                                    <div className="font-semibold text-indigo-700 not-italic mb-1">{record.source_location}</div>
+                                  )}
                                   &quot;{record.source_text || "Source text not pinpointed."}&quot;
                                 </div>
                               </div>
