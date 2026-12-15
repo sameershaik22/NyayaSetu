@@ -1,5 +1,6 @@
 "use client";
 import { useState, useEffect, useCallback, Fragment } from "react";
+import Link from "next/link";
 import { getDashboard, updateRecordStatus, deleteRecord } from "@/lib/api";
 
 interface DashRecord {
@@ -41,10 +42,15 @@ export default function DashboardPage() {
   const [updatingId, setUpdatingId] = useState<number | null>(null);
 
   const fetchDashboard = useCallback(async () => {
-    setLoading(true);
-    try { const d = await getDashboard(); setData(d); }
-    catch (e) { setError(`Failed to load: ${e instanceof Error ? e.message : "Unknown error"}`); }
-    finally { setLoading(false); }
+    try {
+      const d = await getDashboard();
+      setData(d);
+      setError("");
+    } catch (e) {
+      setError(`Failed to load: ${e instanceof Error ? e.message : "Unknown error"}`);
+    } finally {
+      setLoading(false);
+    }
   }, []);
 
   useEffect(() => { fetchDashboard(); }, [fetchDashboard]);
@@ -163,7 +169,7 @@ export default function DashboardPage() {
               : "No records match the selected filters. Try adjusting the filter criteria."}
           </p>
           {data?.records.length === 0 && (
-            <a href="/" className="btn-primary inline-flex items-center gap-2">📄 Upload Judgment</a>
+            <Link href="/" className="btn-primary inline-flex items-center gap-2">📄 Upload Judgment</Link>
           )}
         </div>
       )}
