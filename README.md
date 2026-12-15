@@ -1,5 +1,7 @@
 # ⚖️ NyayaSetu — From Court Judgments to Verified Action Plans
 
+[![CI](https://github.com/sameershaik22/NyayaSetu/actions/workflows/ci.yml/badge.svg)](https://github.com/sameershaik22/NyayaSetu/actions/workflows/ci.yml)
+
 > **"NyayaSetu"** (meaning *Bridge of Justice* in Sanskrit) is a government-grade AI decision support system that transforms raw court judgment documents into structured, human-verified action plans — helping government officers act on court orders faster, accurately, and with full accountability.
 
 ---
