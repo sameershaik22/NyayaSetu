@@ -53,7 +53,29 @@ export default function DashboardPage() {
     }
   }, []);
 
-  useEffect(() => { fetchDashboard(); }, [fetchDashboard]);
+  useEffect(() => {
+    let cancelled = false;
+
+    void getDashboard()
+      .then((result) => {
+        if (!cancelled) {
+          setData(result);
+          setError("");
+        }
+      })
+      .catch((e) => {
+        if (!cancelled) {
+          setError(`Failed to load: ${e instanceof Error ? e.message : "Unknown error"}`);
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const handleStatusUpdate = async (id: number, newStatus: string) => {
     setUpdatingId(id);
