@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/sameershaik22/NyayaSetu/actions/workflows/ci.yml/badge.svg)](https://github.com/sameershaik22/NyayaSetu/actions/workflows/ci.yml)
 
-> **"NyayaSetu"** (meaning *Bridge of Justice* in Sanskrit) is a government-grade AI decision support system that transforms raw court judgment documents into structured, human-verified action plans — helping government officers act on court orders faster, accurately, and with full accountability.
+> **"NyayaSetu"** (meaning *Bridge of Justice* in Sanskrit) is an AI-assisted legal-document processing prototype that transforms court judgment documents into structured action plans for human review. It combines document extraction, summarization, directive extraction, approval workflows, and compliance tracking in a dashboard. It is a prototype, not a government-certified system or a substitute for legal advice.
 
 ---
 
