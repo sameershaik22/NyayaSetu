@@ -1,6 +1,7 @@
 # ⚖️ NyayaSetu — From Court Judgments to Verified Action Plans
 
 [![CI](https://github.com/sameershaik22/NyayaSetu/actions/workflows/ci.yml/badge.svg)](https://github.com/sameershaik22/NyayaSetu/actions/workflows/ci.yml)
+[![CodeQL](https://github.com/sameershaik22/NyayaSetu/actions/workflows/codeql.yml/badge.svg)](https://github.com/sameershaik22/NyayaSetu/actions/workflows/codeql.yml)
 
 > **"NyayaSetu"** (meaning *Bridge of Justice* in Sanskrit) is an AI-assisted legal-document processing prototype that transforms court judgment documents into structured action plans for human review. It combines document extraction, summarization, directive extraction, approval workflows, and compliance tracking in a dashboard. It is a prototype, not a government-certified system or a substitute for legal advice.
 
